@@ -1,0 +1,41 @@
+{
+ "code_hash": "99b30ea837c8b3150c087ed43455fcdfcc29d30504dd4111dbfa73c44d594b4d",
+ "data_version": "20261212T0238Z-f620add",
+ "seasons": {
+  "2022": {
+   "built_at": "2026-12-07T23:06:27Z",
+   "code_hash": "99b30ea837c8b3150c087ed43455fcdfcc29d30504dd4111dbfa73c44d594b4d",
+   "inputs_hash": "4323a961723b830b5a95ff8cab63f0c118b55d84a21c95eb470a00facaa0d771",
+   "norm_hash": "972e30b5debf80e339a4d883c454c051fdcb6a7777f74413ab79a3de4fbccf42",
+   "ok": true
+  },
+  "2023": {
+   "built_at": "2026-12-07T23:06:27Z",
+   "code_hash": "99b30ea837c8b3150c087ed43455fcdfcc29d30504dd4111dbfa73c44d594b4d",
+   "inputs_hash": "e3af766003770408266c2409e5d75a1c5ea32588778a3f98035c57194e5d4514",
+   "norm_hash": "9e7bc6f56d86ac13e81eac99e4104293f296b9ce4c35f65d939607775374876b",
+   "ok": true
+  },
+  "2024": {
+   "built_at": "2026-12-07T23:06:27Z",
+   "code_hash": "99b30ea837c8b3150c087ed43455fcdfcc29d30504dd4111dbfa73c44d594b4d",
+   "inputs_hash": "a7b9e58721efcadf46ad27c8d1ee440a58c223789b21a86935fec210f52deb43",
+   "norm_hash": "d88c0becc33edff09dae7169c57591768189a9a8876f8f5821baacce82ed7724",
+   "ok": true
+  },
+  "2025": {
+   "built_at": "2026-12-07T23:06:27Z",
+   "code_hash": "99b30ea837c8b3150c087ed43455fcdfcc29d30504dd4111dbfa73c44d594b4d",
+   "inputs_hash": "b2bfe547a4a77d22bf59d88ddb6086c382034651575ed43b85d9d96b5ba2d783",
+   "norm_hash": "3c839c5abf56a36de2c5708dc16f782a8082f8df22c7dc459f1cfcd7968b4a25",
+   "ok": true
+  },
+  "2026": {
+   "built_at": "2026-12-12T02:38:04Z",
+   "code_hash": "99b30ea837c8b3150c087ed43455fcdfcc29d30504dd4111dbfa73c44d594b4d",
+   "inputs_hash": "eb6ab1bba2e8f2ebe44fbcdda7e0761d5dc2240383877daac64d0906d1ccf1b6",
+   "norm_hash": "c1783fe28824e05f2dc983f28b7d6e41d48650b53b4ac900e259a13afceb90b3",
+   "ok": true
+  }
+ }
+}
