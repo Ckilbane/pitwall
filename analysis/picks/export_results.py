@@ -1,0 +1,100 @@
+"""Turn analysis output into small JSON datasets ({rows, meta}) for the dashboard.
+Usage: python3 -I export_results.py picks.csv out OUT_DIR"""
+import json, os, sys
+import numpy as np, pandas as pd
+
+picks_csv, res_dir, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
+os.makedirs(OUT, exist_ok=True)
+HERE = os.path.dirname(os.path.abspath(__file__))
+code = [{"label": n, "value": open(os.path.join(HERE, n)).read(), "type": "code", "lang": "python"}
+        for n in ("build_picks.py", "analyze_picks.py", "export_results.py")]
+inp = {"label": "Input", "value": "PitWall data branch (published/2022-2026), FMA district events 2023-2026"}
+R = json.load(open(f"{res_dir}/results.json"))
+ch = pd.read_csv(f"{res_dir}/chosen.csv")
+RL = {"1": "First pick", "2": "Second pick", "3": "Third pick (DCMP)"}
+
+def write(name, rows):
+    rows = json.loads(pd.DataFrame(rows).replace({np.nan: None}).to_json(orient="records"))
+    json.dump({"rows": rows, "meta": [inp] + code}, open(f"{OUT}/{name}.json", "w"))
+    print(name, len(rows))
+
+# 1. hit rates
+rows = []
+for r in ["1", "2", "3"]:
+    h = R["hits"][r]
+    for key, lab in [("top_epa", "Best EPA"), ("top_opr", "Best OPR"), ("top_seed", "Best seed"), ("top_win", "Best win %")]:
+        rows.append({"id": f"r{r}_{key}", "round": RL[r], "measure": lab, "share": round(h[key], 4), "picks": int(h["n"])})
+write("hit_rates", rows)
+
+# 2. model fit
+names = {"EPA only": "EPA", "OPR only": "OPR", "Seed only": "Qual seed", "Win % only": "Qual win %",
+         "+ relationships": "All combined"}
+rows = []
+for rk, rl in [("r1", "First pick"), ("r2", "Second & third picks")]:
+    for k, lab in names.items():
+        m = R["models"][rk][k]
+        rows.append({"id": f"{rk}_{lab}", "round": rl, "model": lab, "pseudo_r2": round(m["r2"], 4), "top1": round(m["top1"], 4)})
+write("model_fit", rows)
+
+# 3. coefficients (odds multiplier) with bootstrap CI, full model
+lab = {"epa_z": "EPA (+1 SD)", "seed_z": "Qual seed (+1 SD better)", "qual_winrate_z": "Qual win % (+1 SD)",
+       "is_captain": "Is a lower captain", "prior_ally": "Allied with captain before", "partner_any": "Qual partner at this event",
+       "same_state": "Same state as captain", "shared_log": "Shared event history (log)", "experience_log": "Team's event count (log)"}
+rows = []
+for rk, rl in [("r1", "First pick"), ("r2", "Second & third picks")]:
+    m = R["models"][rk]["+ relationships"]
+    for f, l in lab.items():
+        if rk == "r2" and f == "is_captain":
+            continue
+        lo, hi = R["ci"][rk][f]
+        rows.append({"id": f"{rk}_{f}", "round": rl, "factor": l, "odds_x": round(float(np.exp(m["coef"][f])), 3),
+                     "lo": round(float(np.exp(lo)), 3), "hi": round(float(np.exp(hi)), 3)})
+write("drivers", rows)
+
+# 4. loyalty test
+fl = {"prior_ally": "Allied before", "partner_any": "Qual partner here", "same_state": "Same state"}
+rows = []
+for k, v in R["loyalty"].items():
+    rk, f = k.split("_", 1)
+    rows.append({"id": k, "round": "First pick" if rk == "r1" else "Second & third picks", "relationship": fl[f],
+                 "observed": v["observed"], "expected": round(v["expected"], 1), "sim_lo": v["sim_lo"], "sim_hi": v["sim_hi"],
+                 "ratio": round(v["observed"] / v["expected"], 3), "ratio_lo": round(v["sim_lo"] / v["expected"], 3), "ratio_hi": round(v["sim_hi"] / v["expected"], 3), "p_value": round(v["p_value"], 3), "decisions": v["n"]})
+write("loyalty", rows)
+
+# 5. where the picked team ranked by EPA among available
+rows = []
+for r in [1, 2]:
+    g = ch[ch["round"] == r] if r == 1 else ch[ch["round"] >= 2]
+    for b in range(1, 7):
+        lab_b = str(b) if b < 6 else "6+"
+        n = (g.rank_epa == b).sum() if b < 6 else (g.rank_epa >= 6).sum()
+        rows.append({"id": f"r{r}_{lab_b}", "round": "First pick" if r == 1 else "Second & third picks", "epa_rank": lab_b,
+                     "share": round(n / len(g), 4), "picks": int(n)})
+write("epa_rank_dist", rows)
+
+# 6. by alliance seed (first pick)
+rows = [{"alliance": int(x["alliance"]), "picks": int(x["n"]), "best_epa": round(x["top_epa"], 4), "took_captain": round(x["picked_captain"], 4)}
+        for x in R["by_alliance_r1"]]
+write("by_alliance", rows)
+
+# 7. event type
+rows = [{"id": f'{x["event_type"]}_{x["round"]}', "event_type": "DCMP" if x["event_type"] == "district_cmp" else "District event",
+         "round": RL[str(x["round"])], "picks": int(x["n"]), "best_epa": round(x["top_epa"], 4), "median_epa_rank": x["med_rank_epa"]}
+        for x in R["by_type"] if x["round"] in (1, 2)]
+write("by_event_type", rows)
+
+# 8. captains
+rows = [{"team": int(x["captain"]), "events": int(x["events"]), "picks": int(x["picks"]), "median_epa_rank": x["med_rank_epa"],
+         "best_epa": round(x["top_epa"], 3), "prior_ally": round(x["prior_ally"], 3), "qual_partner": round(x["partner"], 3)}
+        for x in R["captains"]]
+write("captains", rows)
+
+# 9. repeat pairings
+rows = [{"id": f'{int(x["captain"])}-{int(x["team"])}', "captain": int(x["captain"]), "picked": int(x["team"]), "events": int(x["events"])}
+        for x in R["repeat_pairs"] if x["events"] >= 3]
+write("repeat_pairs", rows)
+
+# 10. summary counts
+s = {"id": "all", "events": int(ch.event.nunique()), "picks": int(len(ch)), "first_picks": int((ch["round"] == 1).sum()),
+     "later_picks": int((ch["round"] >= 2).sum()), "seasons": "2023-2026", "repeat_pairs_2plus": int(len(R["repeat_pairs"]))}
+write("summary", [s])
