@@ -98,3 +98,20 @@ write("repeat_pairs", rows)
 s = {"id": "all", "events": int(ch.event.nunique()), "picks": int(len(ch)), "first_picks": int((ch["round"] == 1).sum()),
      "later_picks": int((ch["round"] >= 2).sum()), "seasons": "2023-2026", "repeat_pairs_2plus": int(len(R["repeat_pairs"]))}
 write("summary", [s])
+
+# 11. captain ranking on first picks only
+d = pd.read_csv(picks_csv); r1 = d[d["round"] == 1]
+best = r1.groupby("decision").agg(best_epa=("epa", "max"), best_opr=("opr", "max")).reset_index()
+c = r1[r1.chosen == 1].merge(best, on="decision")
+sd = d.drop_duplicates(["event", "team"]).groupby("event").epa.std()
+c["gap_sd"] = (c.best_epa - c.epa) / c.event.map(sd)
+c["either"] = ((c.rank_epa == 1) | (c.rank_opr == 1)).astype(int)
+g = c.groupby("captain").agg(first_picks=("team", "size"), best_epa=("rank_epa", lambda s: (s == 1).mean()),
+                             best_opr=("rank_opr", lambda s: (s == 1).mean()), best_either=("either", "mean"),
+                             avg_epa_rank=("rank_epa", "mean"), avg_opr_rank=("rank_opr", "mean"), epa_gap_sd=("gap_sd", "mean"))
+g = g[g.first_picks >= 3].sort_values(["best_epa", "epa_gap_sd"], ascending=[False, True]).reset_index()
+g.insert(0, "rank", range(1, len(g) + 1))
+rows = [{"rank": int(r["rank"]), "team": int(r.captain), "first_picks": int(r.first_picks), "best_epa": round(r.best_epa, 3),
+         "best_opr": round(r.best_opr, 3), "best_either": round(r.best_either, 3), "avg_epa_rank": round(r.avg_epa_rank, 2),
+         "avg_opr_rank": round(r.avg_opr_rank, 2), "epa_gap_sd": round(r.epa_gap_sd, 2)} for _, r in g.iterrows()]
+write("first_pick_rank", rows)
