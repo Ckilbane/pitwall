@@ -10,7 +10,8 @@ Needs a checkout of the `data` branch. numpy, scipy and pandas only.
 python3 -I analysis/picks/build_picks.py DATA_DIR picks.csv     # one row per (pick, available team)
 python3 -I analysis/picks/analyze_picks.py picks.csv out        # hit rates, conditional logit, loyalty simulation
 python3 -I analysis/picks/outcomes.py DATA_DIR out2              # playoff finish vs seed + top-two EPA
-python3 -I analysis/picks/export_results.py picks.csv out ds    # small JSON datasets for the report page (reads out and out2)
+python3 -I analysis/picks/scouting.py DATA_DIR picks.csv out3      # scouting skill signals (match strategy, pass-overs)
+python3 -I analysis/picks/export_results.py picks.csv out ds    # small JSON datasets for the report page (reads out, out2, out3)
 ```
 
 Notes

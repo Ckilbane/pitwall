@@ -143,3 +143,31 @@ if os.path.exists(f"{res2}/outcome_model.json"):
     sp = pd.read_csv(f"{res2}/second_pick_teams.csv").reset_index(drop=True)
     write("outcome_second_teams", [{"rank": i + 1, "team": int(r.second_pick), "times_picked": int(r.times_picked), "avg_place": round(r.avg_place, 2),
                                     "beat_by": round(r.beat_by, 2)} for i, r in sp.iterrows()])
+
+# 16-18. scouting skill signals (from scouting.py output in <res_dir>3)
+res3 = res_dir.rstrip("/") + "3"
+if os.path.exists(f"{res3}/scouting_summary.json"):
+    code.append({"label": "scouting.py", "value": open(os.path.join(HERE, "scouting.py")).read(), "type": "code", "lang": "python"})
+    S = json.load(open(f"{res3}/scouting_summary.json"))
+    PO = pd.read_csv(f"{res3}/passovers.csv")
+    rows = []
+    for lab, g in [("All picks", PO), ("First pick", PO[PO["round"] == 1]), ("Second & third picks", PO[PO["round"] >= 2])]:
+        v = g.chosen_vs_similar.dropna(); se = v.std() / np.sqrt(len(v))
+        sim = g.dropna(subset=["null_rate"])
+        rows.append({"id": lab, "group": lab, "passovers": int(len(g)), "compared": int(len(v)), "vs_similar": round(v.mean(), 3),
+                     "lo": round(v.mean() - 1.96 * se, 3), "hi": round(v.mean() + 1.96 * se, 3),
+                     "beat_skipped": round(g.chosen_beat_skipped.mean(), 3), "similar_beat_skipped": round(sim.null_rate.mean(), 3)})
+    write("scouting_passover", rows)
+    names = {"wins": "Wins above prediction", "rps": "Bonus RPs above prediction", "held": "Opponents held below prediction", "selection": "Pick hidden value (captains)"}
+    rows = []
+    for k, lab in names.items():
+        rel = S["reliability"][k]
+        if k in S["reliability"]["uncontrolled"]:
+            rows.append({"id": f"{k}_raw", "metric": lab, "version": "Raw", "r": round(S["reliability"]["uncontrolled"][k], 3), "teams": rel["teams"]})
+        rows.append({"id": f"{k}_ctl", "metric": lab, "version": "Controlled for robot strength" if k != "selection" else "Compared with similar-EPA teams",
+                     "r": round(rel["r_2023_24_vs_2025_26"], 3), "teams": rel["teams"]})
+    write("scouting_repeat", rows)
+    g = PO.groupby("captain").agg(passovers=("decision", "size"), beat=("chosen_beat_skipped", "sum"), vs_similar=("chosen_vs_similar", "mean")).reset_index()
+    g = g[g.passovers >= 4].sort_values(["vs_similar"], ascending=False)
+    write("scouting_captains", [{"team": int(r.captain), "passovers": int(r.passovers), "beat_skipped": int(r.beat),
+                                 "vs_similar": None if pd.isna(r.vs_similar) else round(r.vs_similar, 2)} for _, r in g.iterrows()])
