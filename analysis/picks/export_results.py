@@ -127,3 +127,19 @@ r1r = rank_round(1, "first_pick_rank")
 print(r1r.head(10).to_string()); print(r1r[r1r.team == 1218].to_string())
 r2 = rank_round(2, "second_pick_rank")
 print(r2.head(15).to_string()); print(r2.tail(5).to_string()); print(r2[r2.team == 1218].to_string())
+
+# 13-15. playoff outcomes vs expectation (from outcomes.py output in RES_DIR2 = <res_dir>2)
+res2 = res_dir.rstrip("/") + "2"
+if os.path.exists(f"{res2}/outcome_model.json"):
+    code.append({"label": "outcomes.py", "value": open(os.path.join(HERE, "outcomes.py")).read(), "type": "code", "lang": "python"})
+    om = json.load(open(f"{res2}/outcome_model.json"))
+    terms = {"seed": "Alliance seed (+1 lower)", "cap_z": "Captain EPA (+1 SD)", "p1_z": "First pick EPA (+1 SD)", "p2_z": "Second pick EPA (+1 SD)"}
+    write("outcome_model", [{"id": k, "term": v, "places": round(om["coef_with_p2"][k], 3), "lo": round(om["coef_with_p2"][k] - 1.96 * om["se_with_p2"][k], 3),
+                             "hi": round(om["coef_with_p2"][k] + 1.96 * om["se_with_p2"][k], 3), "alliances": om["n_alliances"],
+                             "r2_without_p2": round(om["r2_without_p2"], 3), "r2_with_p2": round(om["r2_with_p2"], 3)} for k, v in terms.items()])
+    cap = pd.read_csv(f"{res2}/captain_outcomes.csv").reset_index(drop=True)
+    write("outcome_captains", [{"rank": i + 1, "team": int(r.captain), "alliances": int(r.alliances), "avg_place": round(r.avg_place, 2),
+                                "avg_expected": round(r.avg_expected, 2), "beat_by": round(r.beat_by, 2), "wins": int(r.wins)} for i, r in cap.iterrows()])
+    sp = pd.read_csv(f"{res2}/second_pick_teams.csv").reset_index(drop=True)
+    write("outcome_second_teams", [{"rank": i + 1, "team": int(r.second_pick), "times_picked": int(r.times_picked), "avg_place": round(r.avg_place, 2),
+                                    "beat_by": round(r.beat_by, 2)} for i, r in sp.iterrows()])
