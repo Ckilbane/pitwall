@@ -99,19 +99,31 @@ s = {"id": "all", "events": int(ch.event.nunique()), "picks": int(len(ch)), "fir
      "later_picks": int((ch["round"] >= 2).sum()), "seasons": "2023-2026", "repeat_pairs_2plus": int(len(R["repeat_pairs"]))}
 write("summary", [s])
 
-# 11. captain ranking on first picks only
-d = pd.read_csv(picks_csv); r1 = d[d["round"] == 1]
-best = r1.groupby("decision").agg(best_epa=("epa", "max"), best_opr=("opr", "max")).reset_index()
-c = r1[r1.chosen == 1].merge(best, on="decision")
+# 11-12. captain rankings by pick quality (first picks; second picks)
+d = pd.read_csv(picks_csv)
 sd = d.drop_duplicates(["event", "team"]).groupby("event").epa.std()
-c["gap_sd"] = (c.best_epa - c.epa) / c.event.map(sd)
-c["either"] = ((c.rank_epa == 1) | (c.rank_opr == 1)).astype(int)
-g = c.groupby("captain").agg(first_picks=("team", "size"), best_epa=("rank_epa", lambda s: (s == 1).mean()),
-                             best_opr=("rank_opr", lambda s: (s == 1).mean()), best_either=("either", "mean"),
-                             avg_epa_rank=("rank_epa", "mean"), avg_opr_rank=("rank_opr", "mean"), epa_gap_sd=("gap_sd", "mean"))
-g = g[g.first_picks >= 3].sort_values(["best_epa", "epa_gap_sd"], ascending=[False, True]).reset_index()
-g.insert(0, "rank", range(1, len(g) + 1))
-rows = [{"rank": int(r["rank"]), "team": int(r.captain), "first_picks": int(r.first_picks), "best_epa": round(r.best_epa, 3),
-         "best_opr": round(r.best_opr, 3), "best_either": round(r.best_either, 3), "avg_epa_rank": round(r.avg_epa_rank, 2),
-         "avg_opr_rank": round(r.avg_opr_rank, 2), "epa_gap_sd": round(r.epa_gap_sd, 2)} for _, r in g.iterrows()]
-write("first_pick_rank", rows)
+def rank_round(rd, name):
+    r1 = d[d["round"] == rd]
+    best = r1.groupby("decision").agg(best_epa=("epa", "max"), best_opr=("opr", "max")).reset_index()
+    c = r1[r1.chosen == 1].merge(best, on="decision")
+    c["gap_sd"] = (c.best_epa - c.epa) / c.event.map(sd)
+    c["top"] = (c.rank_epa == 1).astype(float)
+    # draft position matters (serpentine order, pool size), so compare each pick with the average pick from the same slot
+    slot = c.groupby("alliance")[["gap_sd", "top"]].transform("mean")
+    c["gap_vs_slot"] = c.gap_sd - slot.gap_sd
+    c["top_vs_slot"] = c.top - slot.top
+    g = c.groupby("captain").agg(picks=("team", "size"), best_epa=("top", "mean"), best_opr=("rank_opr", lambda s: (s == 1).mean()),
+                                 expected_best=("top", lambda s: 0), avg_epa_rank=("rank_epa", "mean"), epa_gap_sd=("gap_sd", "mean"),
+                                 gap_vs_slot=("gap_vs_slot", "mean"), top_vs_slot=("top_vs_slot", "mean"))
+    g["expected_best"] = g.best_epa - g.top_vs_slot
+    g = g[g.picks >= 3].sort_values(["gap_vs_slot", "top_vs_slot"], ascending=[True, False]).reset_index()
+    g.insert(0, "rank", range(1, len(g) + 1))
+    rows = [{"rank": int(r["rank"]), "team": int(r.captain), "picks": int(r.picks), "best_epa": round(r.best_epa, 3),
+             "expected_best": round(r.expected_best, 3), "best_opr": round(r.best_opr, 3), "avg_epa_rank": round(r.avg_epa_rank, 2),
+             "epa_gap_sd": round(r.epa_gap_sd, 2), "gap_vs_slot": round(r.gap_vs_slot, 2)} for _, r in g.iterrows()]
+    write(name, rows)
+    return pd.DataFrame(rows)
+r1r = rank_round(1, "first_pick_rank")
+print(r1r.head(10).to_string()); print(r1r[r1r.team == 1218].to_string())
+r2 = rank_round(2, "second_pick_rank")
+print(r2.head(15).to_string()); print(r2.tail(5).to_string()); print(r2[r2.team == 1218].to_string())
